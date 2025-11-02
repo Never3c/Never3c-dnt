@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Insulin Dose Calculator (Educational)</title>
+    <style>
+        :root{font-family:system-ui,-apple-system,Segoe UI,Roboto,"Helvetica Neue",Arial;margin:0}
+        body{display:flex;min-height:100vh;align-items:center;justify-content:center;background:#f4f7fb;color:#102a43;padding:24px}
+        .card{background:white;border-radius:10px;box-shadow:0 6px 18px rgba(10,20,40,0.08);max-width:720px;width:100%;padding:20px}
+        h1{margin:0 0 8px;font-size:20px}
+        p.disclaimer{margin:0 0 18px;font-size:13px;color:#555}
+        form{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+        label{font-size:13px;color:#16325c;display:flex;flex-direction:column;gap:6px}
+        input[type="number"], select{padding:10px;border:1px solid #dfe7ef;border-radius:6px;font-size:15px}
+        .full{grid-column:1 / -1}
+        button{padding:10px 14px;border-radius:8px;border:0;background:#0b69ff;color:white;font-weight:600;cursor:pointer}
+        button.secondary{background:#e6eefc;color:#0b69ff}
+        .result{margin-top:14px;padding:12px;border-radius:8px;background:#f1f9ff;border:1px solid #d7ecff}
+        .small{font-size:13px;color:#334e68}
+        @media(max-width:620px){form{grid-template-columns:1fr}}
+    </style>
+</head>
+<body>
+    <main class="card" role="main">
+        <h1>Insulin Dose Calculator (Educational)</h1>
+        <p class="disclaimer">
+            This tool provides a calculated estimate only. It is for educational purposes and does not replace advice from your healthcare team. Verify settings (ratios/factors/targets) with your provider.
+        </p>
+
+        <form id="calcForm" onsubmit="return false;">
+            <label>
+                Carbohydrates to cover (g)
+                <input id="carbs" type="number" min="0" step="1" value="45" />
+            </label>
+
+            <label>
+                Insulin-to-Carb ratio (g/unit)
+                <input id="ratio" type="number" min="1" step="0.1" value="10" />
+            </label>
+
+            <label>
+                Current blood glucose (mg/dL)
+                <input id="currentBg" type="number" min="0" step="1" value="180" />
+            </label>
+
+            <label>
+                Target blood glucose (mg/dL)
+                <input id="targetBg" type="number" min="0" step="1" value="110" />
+            </label>
+
+            <label>
+                Correction factor / Insulin sensitivity (mg/dL per unit)
+                <input id="correctionFactor" type="number" min="1" step="0.1" value="40" />
+            </label>
+
+            <label>
+                Insulin on board (units) — active insulin you expect to still have
+                <input id="iob" type="number" min="0" step="0.1" value="0.0" />
+            </label>
+
+            <div class="full" style="display:flex;gap:8px;align-items:center">
+                <button id="calcBtn" type="button">Calculate</button>
+                <button id="resetBtn" type="button" class="secondary">Reset</button>
+                <div style="flex:1"></div>
+            </div>
+
+            <div class="full result" id="result" aria-live="polite">
+                <div class="small">Enter values and press Calculate to get an estimate.</div>
+            </div>
+        </form>
+    </main>
+
+    <script>
+        // Simple insulin dose calculator (educational)
+        // Formula:
+        //  carbInsulin = carbs / ratio
+        //  correctionInsulin = (currentBg - targetBg) / correctionFactor
+        //  total = carbInsulin + correctionInsulin - iob
+        //  total is floored at 0 (no negative doses)
+        (function(){
+            const $ = id => document.getElementById(id);
+            const carbsEl = $('carbs'), ratioEl = $('ratio'), currentBgEl = $('currentBg');
+            const targetBgEl = $('targetBg'), corrEl = $('correctionFactor'), iobEl = $('iob');
+            const resultEl = $('result');
+            const calcBtn = $('calcBtn'), resetBtn = $('resetBtn');
+
+            function roundOne(n){ return Math.round(n*10)/10; }
+
+            function calculate(){
+                const carbs = parseFloat(carbsEl.value) || 0;
+                const ratio = parseFloat(ratioEl.value) || 1;
+                const currentBg = parseFloat(currentBgEl.value) || 0;
+                const targetBg = parseFloat(targetBgEl.value) || 0;
+                const corr = parseFloat(corrEl.value) || 1;
+                const iob = parseFloat(iobEl.value) || 0;
+
+                const carbInsulin = carbs / ratio;
+                const rawCorrection = (currentBg - targetBg) / corr;
+                // Only correct if currentBg > targetBg
+                const correctionInsulin = rawCorrection > 0 ? rawCorrection : 0;
+                let total = carbInsulin + correctionInsulin - iob;
+                if (total < 0) total = 0;
+
+                resultEl.innerHTML = `
+                    <div style="font-weight:700;font-size:16px">Estimated total insulin: ${roundOne(total)} units</div>
+                    <div class="small" style="margin-top:8px">
+                        Carb coverage: ${roundOne(carbInsulin)} U<br/>
+                        Correction: ${roundOne(correctionInsulin)} U<br/>
+                        Insulin on board subtracted: ${roundOne(iob)} U
+                    </div>
+                    <div class="small" style="margin-top:10px;color:#6b7280">
+                        This is an estimate. Always follow personalized instructions from your healthcare provider.
+                    </div>
+                `;
+            }
+
+            calcBtn.addEventListener('click', calculate);
+            resetBtn.addEventListener('click', () => {
+                carbsEl.value = 45;
+                ratioEl.value = 10;
+                currentBgEl.value = 180;
+                targetBgEl.value = 110;
+                corrEl.value = 40;
+                iobEl.value = 0.0;
+                resultEl.innerHTML = '<div class="small">Enter values and press Calculate to get an estimate.</div>';
+            });
+
+            // allow Enter to calculate
+            document.getElementById('calcForm').addEventListener('keydown', (e) => {
+                if (e.key === 'Enter') { e.preventDefault(); calculate(); }
+            });
+        })();
+    </script>
+</body>
+</html>
